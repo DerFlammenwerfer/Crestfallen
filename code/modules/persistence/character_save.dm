@@ -224,6 +224,31 @@ GLOBAL_VAR_INIT(persistence_suppress_populate, FALSE)
 		out = "character"
 	return copytext(out, 1, 65)
 
+/*
+Implemented with AI architecting.
+Title prefixes jobs prepend to real_name in-round: Ser/Dame for
+knights, Lord/Lady for Methuselah, Gravetender for the sexton.
+Saves are keyed by the preferences name (the untitled base name
+chosen at character creation), so titles never enter the save
+key. These prefixes are only stripped as a fallback when the
+client (and thus preferences) is unavailable at save time, and
+to find legacy saves written under a titled folder.
+*/
+/datum/character_save/proc/character_save_strip_title(character_name)
+	for(var/title in list("Ser ", "Dame ", "Lord ", "Lady ", "Gravetender "))
+		if(copytext(character_name, 1, length(title) + 1) == title)
+			return copytext(character_name, length(title) + 1)
+	return character_name
+
+// Legacy migration: a save written before preferences-name keying
+// may sit in a titled folder. Returns its path, or null.
+/datum/character_save/proc/legacy_titled_save_path(save_ckey, character_name)
+	for(var/title in list("Ser ", "Dame ", "Lord ", "Lady ", "Gravetender "))
+		var/path = save_path(save_ckey, "[title][character_name]")
+		if(fexists(path))
+			return path
+	return null
+
 // One folder per character inside the player's save folder.
 /datum/character_save/proc/save_path(save_ckey, character_name)
 	var/folder = character_save_filename(character_name)
@@ -237,7 +262,10 @@ GLOBAL_VAR_INIT(persistence_suppress_populate, FALSE)
 /datum/character_save/proc/character_save_exists(save_ckey, character_name)
 	if(!save_ckey || !character_name)
 		return FALSE
-	return fexists(save_path(save_ckey, character_name))
+	if(fexists(save_path(save_ckey, character_name)))
+		return TRUE
+	// Implemented with AI architecting: legacy titled-folder fallback.
+	return legacy_titled_save_path(save_ckey, character_name) ? TRUE : FALSE
 
 // Record a failed save in the character's own save folder, so the failure
 // is visible next to the save it belongs to (and not only in the admin
@@ -278,7 +306,17 @@ GLOBAL_VAR_INIT(persistence_suppress_populate, FALSE)
 	// Identity.
 	src.ckey = save_ckey
 	src.slot = H.client?.prefs?.default_slot || 1
-	real_name = H.real_name
+	/*
+	Implemented with AI architecting.
+	Key and stored name use the preferences name for the slot: the
+	untitled base name from character creation, stable regardless
+	of titles jobs prepend to real_name in-round (Ser/Dame etc.).
+	Load derives the same key from client.prefs.real_name. If the
+	client is gone (disconnected at restart save), fall back to
+	stripping a known title prefix from real_name. The stored
+	real_name is the base name; the job re-applies its title.
+	*/
+	real_name = H.client?.prefs?.real_name || character_save_strip_title(H.real_name)
 
 	// Species and DNA.
 	if(H.dna)
@@ -675,7 +713,10 @@ GLOBAL_VAR_INIT(persistence_suppress_populate, FALSE)
 		return FALSE
 	var/path = save_path(load_ckey, character_name)
 	if(!fexists(path))
-		return FALSE
+		// Implemented with AI architecting: legacy titled-folder migration.
+		path = legacy_titled_save_path(load_ckey, character_name)
+		if(!path)
+			return FALSE
 	var/savefile/S = new /savefile(path)
 	if(!S)
 		return FALSE

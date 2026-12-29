@@ -110,8 +110,8 @@ GLOBAL_VAR_INIT(redstone_link_counter, 0)
 			return
 		// Give the link a shared redstone id, so it survives a world
 		// save and load: the attached-object references do not, but
-		// the id is saved and the link is rebuilt from it after the
-		// load (see persistence_relink_redstone). A structure that
+		// the id is saved in the runtime map and the link is rebuilt
+		// from it on load. A structure that
 		// already has an id keeps it, and one without adopts the
 		// other's, so a map-placed link is not broken by relinking
 		// it — only a link with no id on either side gets a fresh

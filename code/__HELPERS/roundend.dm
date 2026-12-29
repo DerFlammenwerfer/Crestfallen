@@ -206,18 +206,30 @@
 	SSdbcore.SetRoundEnd()
 	SSpersistence.CollectData()
 
-	// Persistence (Prototype 2): save every character and the world
-	// before the reboot, so both survive to the next round. The save
-	// runs synchronously; joining is already closed. A failed save is
-	// logged and the reboot proceeds on the backup generation rather
-	// than aborting. Implemented with AI architecting.
+	/*
+	Persistence: save every character before the reboot, so they
+	survive to the next round. Character saves run first, keeping
+	player positions. Implemented with AI architecting.
+	*/
 	persistence_save_all_characters()
-	persistence_save_world()
+	/*
+	World-save-v2: chunked world save during post-round, after
+	character saves. The reboot timer below starts only after the
+	save completes or fails; the export watchdog ceiling keeps a
+	hung save from holding the server. Implemented with AI
+	architecting.
+	*/
+	to_world(span_boldannounce("Saving the world..."))
+	var/v2_saved_path = persistence_v2_save_world()
+	if(v2_saved_path)
+		to_world(span_boldannounce("World save complete. Rebooting in 30 seconds."))
+	else
+		to_world(span_boldannounce("World save failed. The previous saved world will be loaded. Rebooting in 30 seconds."))
 
 	//stop collecting feedback during grifftime
 	SSblackbox.Seal()
 
-	sleep(10 SECONDS)
+	sleep(30 SECONDS)
 	SSvote.initiate_vote("map", "Actors")
 	ready_for_reboot = TRUE
 	standard_reboot()
