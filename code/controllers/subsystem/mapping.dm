@@ -30,6 +30,9 @@ SUBSYSTEM_DEF(mapping)
 
 	// Z-manager stuff
 	var/station_start	// should only be used for maploading-related tasks
+	// Last main-map z-level; world-save-v2 exports
+	// station_start..station_end. Implemented with AI architecting.
+	var/station_end
 	var/space_levels_so_far = 0
 	///list of all z level datums in the order of their z (z level 1 is at index 1, etc.)
 	var/list/datum/space_level/z_list
@@ -81,6 +84,8 @@ SUBSYSTEM_DEF(mapping)
 		map_adjustment.on_mapping_init()
 		log_world("Applied '[map_adjustment.map_file_name]' map adjustment: on_mapping_init()")
 	loadWorld()
+	// World-save-v2: the saved world is the runtime map just
+	// loaded; no overlay to apply.
 	repopulate_sorted_areas()
 	process_teleport_locs()			//Sets up the wizard teleport locations
 	preloadTemplates()
@@ -129,7 +134,9 @@ SUBSYSTEM_DEF(mapping)
 	z_list = SSmapping.z_list
 
 #define INIT_ANNOUNCE(X) to_world("<span class='boldannounce'>[X]</span>"); log_world(X)
-/datum/controller/subsystem/mapping/proc/LoadGroup(list/errorList, name, path, files, list/traits, list/default_traits, silent = FALSE)
+/* override_path, when given, loads that file instead of
+_maps/[path]/[file] (world-save-v2 runtime copy). */
+/datum/controller/subsystem/mapping/proc/LoadGroup(list/errorList, name, path, files, list/traits, list/default_traits, silent = FALSE, override_path = null)
 	. = list()
 	var/start_time = REALTIMEOFDAY
 
@@ -140,7 +147,7 @@ SUBSYSTEM_DEF(mapping)
 	var/total_z = 0
 	var/list/parsed_maps = list()
 	for (var/file in files)
-		var/full_path = "_maps/[path]/[file]"
+		var/full_path = override_path || "_maps/[path]/[file]"
 		var/datum/parsed_map/pm = new(file(full_path))
 		var/bounds = pm?.bounds
 		if (!bounds)
@@ -189,7 +196,11 @@ SUBSYSTEM_DEF(mapping)
 	INIT_ANNOUNCE("Loading [config.map_name]...")
 	#endif
 
-	LoadGroup(FailedZs, "Station", config.map_path, config.map_file, config.traits, ZTRAITS_STATION)
+	// Load the world-save-v2 runtime copy if present and sane;
+	// otherwise the repo map.
+	var/runtime_map_path = persistence_v2_prepare_runtime_map()
+	LoadGroup(FailedZs, "Station", config.map_path, config.map_file, config.traits, ZTRAITS_STATION, override_path = runtime_map_path)
+	station_end = world.maxz
 
 	var/list/otherZ = list()
 

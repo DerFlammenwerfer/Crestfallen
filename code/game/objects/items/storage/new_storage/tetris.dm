@@ -625,13 +625,21 @@
 
 /datum/component/storage/proc/grid_remove_item(obj/item/removed)
 	first_coordinates_item -= removed
+	var/had_cell = FALSE
 	if(grid && LAZYACCESS(item_to_grid_coordinates, removed))
 		for(var/location in LAZYACCESS(item_to_grid_coordinates, removed))
 			LAZYREMOVE(grid_coordinates_to_item, location)
 		LAZYREMOVE(item_to_grid_coordinates, removed)
-		removed.underlays = null
-		return TRUE
-	return FALSE
+		had_cell = TRUE
+	// The cell background is added by the grid display whenever the
+	// container is opened, whether or not this item has a recorded
+	// cell — a restored item has none — so it is cleared on every
+	// removal, not only when a cell was recorded. Removing just the
+	// cell background by matching it did not reliably clear it, so
+	// the underlays are cleared outright here, as they were before
+	// that change. Implemented with AI architecting.
+	removed.underlays = null
+	return had_cell
 
 /datum/component/storage/proc/update_item(obj/item/item)
 	var/list/coords = first_coordinates_item[item]

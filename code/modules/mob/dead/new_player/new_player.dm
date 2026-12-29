@@ -9,6 +9,27 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 
 /mob/dead/new_player
 	var/ready = 0
+	// Implemented with AI architecting.
+	// Persistence: the roundstart saved-state choice, remembered for the
+	// round. Set when the player readies up as a character with a save;
+	// cleared on unready, and only honoured if the same character is
+	// still selected at roundstart.
+	var/use_saved_state = FALSE
+	var/saved_state_character = ""
+	// Implemented with AI architecting.
+	// Persistence: whether the roundstart load actually succeeded for
+	// this character. transfer_characters reads it to decide whether
+	// the class menu and post-equipment step should run — they are part
+	// of the fresh-join equip stage the save replaces. FALSE unless a
+	// load succeeded (a yes answer whose load failed still counts as
+	// a fresh join, so the class menu must still open).
+	var/saved_state_loaded = FALSE
+	// Implemented with AI architecting.
+	// Persistence: the latejoin entry prompt's answer. The entry prompt
+	// (before the role list) records its answer here so AttemptLateSpawn
+	// does not ask a second time; AttemptLateSpawn consumes (clears) it.
+	var/latejoin_save_decided = FALSE
+	var/latejoin_use_save = FALSE
 	var/spawning = 0//Referenced when you want to delete the new_player later on in the code.
 	var/topjob = "Hero!"
 	flags_1 = NONE
@@ -119,6 +140,9 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 			return
 
 		if(href_list["late_join"] == "override")
+			// Implemented with AI architecting.
+			if(try_latejoin_saved())
+				return
 			LateChoices()
 			return
 
@@ -155,6 +179,9 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 					SSticker.queued_players += usr
 					to_chat(usr, span_notice("Thou have been added to the queue to join the game. Your position in queue is [SSticker.queued_players.len]."))
 				return
+		// Implemented with AI architecting.
+		if(try_latejoin_saved())
+			return
 		LateChoices()
 
 	if(href_list["SelectedJob"])
@@ -329,7 +356,48 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 		return JOB_UNAVAILABLE_GENERIC
 	return JOB_AVAILABLE
 
+// Implemented with AI architecting.
+// Persistence: the latejoin entry prompt. Asks about a saved state BEFORE
+// the role list is shown. Returns TRUE if the player joined via the saved
+// state (the caller should return); FALSE if the role list should be
+// shown instead (no save, a no answer, or a saved job that is no longer
+// available). The flavour-text and OOC-notes checks mirror the ones in
+// the SelectedJob branch, so the yes path cannot bypass them; they are
+// silent here because the SelectedJob branch still reports them if the
+// player goes on to pick a role.
+/mob/dead/new_player/proc/try_latejoin_saved()
+	if(!client || !client.prefs)
+		return FALSE
+	if(length(client.prefs.flavortext) < MINIMUM_FLAVOR_TEXT)
+		return FALSE
+	if(length(client.prefs.ooc_notes) < MINIMUM_OOC_NOTES)
+		return FALSE
+	var/datum/character_save/CS = new /datum/character_save()
+	if(!(CS.character_save_exists(ckey, client.prefs.real_name) && CS.load_character(ckey, client.prefs.real_name)))
+		return FALSE
+	if(!CS.job_title || !SSjob.GetJob(CS.job_title) || IsJobUnavailable(CS.job_title, TRUE) != JOB_AVAILABLE)
+		return FALSE
+	var/saved_job = " ([CS.job_title])"
+	var/choice = alert(src, "A saved state exists for [CS.real_name][saved_job] from a previous round. Do you want to continue as that saved character?", "Saved character", "Use saved state", "Start fresh")
+	latejoin_save_decided = TRUE
+	latejoin_use_save = (choice == "Use saved state")
+	if(!latejoin_use_save)
+		return FALSE
+	AttemptLateSpawn(CS.job_title)
+	return TRUE
+
 /mob/dead/new_player/proc/AttemptLateSpawn(rank)
+	// Implemented with AI architecting.
+	// Persistence: the latejoin entry prompt (before the role list) may
+	// already have asked about a saved state. If it did, its answer
+	// stands and no second prompt is shown; the decision is consumed
+	// here, so a later attempt asks anew.
+	var/latejoin_save_asked = latejoin_save_decided
+	var/latejoin_save_answer = FALSE
+	if(latejoin_save_asked)
+		latejoin_save_answer = latejoin_use_save
+		latejoin_save_decided = FALSE
+		latejoin_use_save = FALSE
 	var/error = IsJobUnavailable(rank, TRUE)
 	if(error != JOB_AVAILABLE)
 		to_chat(src, span_warning("[get_job_unavailable_error_message(error, rank)]"))
@@ -343,26 +411,60 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	SSticker.queued_players -= src
 	SSticker.queue_delay = 4
 
+	// Implemented with AI architecting.
+	// Persistence: if the entry prompt did not already ask, ask here —
+	// this covers any entry that did not go through the role list.
+	// The saved job wins over the picked rank, since the save IS the
+	// character. Assumes the created human's real_name equals the active
+	// slot name (client.prefs.real_name); forced random names are out of
+	// scope for Prototype 1.
+	var/use_save = latejoin_save_answer
+	var/datum/character_save/CS = new /datum/character_save()
+	var/has_save = CS.character_save_exists(ckey, client.prefs.real_name) && CS.load_character(ckey, client.prefs.real_name)
+	if(has_save && !latejoin_save_asked)
+		var/saved_job = CS.job_title ? " ([CS.job_title])" : ""
+		var/choice = alert(src, "A saved state exists for [CS.real_name][saved_job] from a previous round. Do you want to continue as that saved character?", "Saved character", "Use saved state", "Start fresh")
+		use_save = (choice == "Use saved state")
+	if(!has_save)
+		use_save = FALSE
+	if(use_save && CS.job_title && SSjob.GetJob(CS.job_title))
+		rank = CS.job_title
+
 	SSjob.AssignRole(src, rank, 1)
 
 	var/mob/living/character = create_character(TRUE)	//creates the human and transfers vars and mind
 
 	character.islatejoin = TRUE
-	var/equip = SSjob.EquipRank(character, rank, TRUE)
+	var/loaded = FALSE
+	if(use_save && ishuman(character))
+		var/mob/living/carbon/human/loaded_human
+		loaded_human = character
+		loaded = CS.apply_to(loaded_human)
+	if(loaded)
+		// The save replaces equip and placement (apply_to forceMoves to
+		// the saved location), so skip both EquipRank and SendToLateJoin.
+	else
+		if(use_save)
+			// src (the lobby mob) is already qdeleted by this point —
+			// create_character(TRUE) transfers the key and qdels it —
+			// so the warning goes to the character, who holds the client.
+			to_chat(character, span_warning("Your saved state could not be loaded, so you are joining fresh instead."))
+			log_admin("Persistence: failed to apply the saved state for [character.real_name] ([character.ckey]) on latejoin; joining fresh instead.")
+		var/equip = SSjob.EquipRank(character, rank, TRUE)
 
 
-	if(isliving(equip))	//Borgs get borged in the equip, so we need to make sure we handle the new mob.
-		character = equip
+		if(isliving(equip))	//Borgs get borged in the equip, so we need to make sure we handle the new mob.
+			character = equip
 
-	var/datum/job/job = SSjob.GetJob(rank)
+		var/datum/job/job = SSjob.GetJob(rank)
 
 
-	if(job && !job.override_latejoin_spawn(character))
+		if(job && !job.override_latejoin_spawn(character))
 
-		SSjob.SendToLateJoin(character)
+			SSjob.SendToLateJoin(character)
 
-		var/atom/movable/screen/splash/Spl = new(character.client, TRUE)
-		Spl.Fade(TRUE)
+			var/atom/movable/screen/splash/Spl = new(character.client, TRUE)
+			Spl.Fade(TRUE)
 
 
 	SSticker.minds += character.mind
@@ -389,7 +491,13 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	else
 		GLOB.respawncounts[character.ckey] = 1
 //	add_roundplayed(character.ckey)
-	if(humanc)
+	if(humanc && !loaded)
+		// Implemented with AI architecting.
+		// Persistence: a character loaded from a save already has their
+		// class (apply_to restores mind.picked_advclass) and their gear,
+		// so the class menu and the post-equipment step — both part of
+		// the fresh-join equip stage the save replaces — must not run
+		// on top of them. A fresh join still gets both.
 		SSrole_class_handler.setup_class_handler(humanc)
 		try_apply_character_post_equipment(humanc)
 	log_manifest(character.mind.key,character.mind,character,latejoin = TRUE)

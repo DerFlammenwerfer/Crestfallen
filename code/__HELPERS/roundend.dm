@@ -206,10 +206,24 @@
 	SSdbcore.SetRoundEnd()
 	SSpersistence.CollectData()
 
+	/*
+	Persistence: character saves first (keeping player
+	positions), then the chunked world save during post-round.
+	The reboot timer starts only after the world save completes
+	or fails. Implemented with AI architecting.
+	*/
+	persistence_save_all_characters()
+	to_world(span_boldannounce("Saving the world..."))
+	var/v2_saved_path = persistence_v2_save_world()
+	if(v2_saved_path)
+		to_world(span_boldannounce("World save complete. Rebooting in 30 seconds."))
+	else
+		to_world(span_boldannounce("World save failed. The previous saved world will be loaded. Rebooting in 30 seconds."))
+
 	//stop collecting feedback during grifftime
 	SSblackbox.Seal()
 
-	sleep(10 SECONDS)
+	sleep(30 SECONDS)
 	SSvote.initiate_vote("map", "Actors")
 	ready_for_reboot = TRUE
 	standard_reboot()
