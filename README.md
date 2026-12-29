@@ -38,5 +38,7 @@ All assets including icons and sound are under a Creative Commons 3.0 BY-SA lice
 
 ## AI USE POLICY
 **All contributors are responsible for a basic level of understanding the code they contribute, whether written by AI or by humans. All art/lore offered in contribution must be wrought by human hands.**
+
 AI is a tool, not a replacement for human input. The use of it to avoid burning oneself out in editorial or debugging minutia or to help with architecting novel mechanics is acceptable, but will forever be subject to manual, human review.
+
 **All contributors are responsible for disclosure of AI usage, which is mandatory. Anything made with AI must be disclosed as such.**
