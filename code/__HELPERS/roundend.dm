@@ -207,18 +207,12 @@
 	SSpersistence.CollectData()
 
 	/*
-	Persistence: save every character before the reboot, so they
-	survive to the next round. Character saves run first, keeping
-	player positions. Implemented with AI architecting.
+	Persistence: character saves first (keeping player
+	positions), then the chunked world save during post-round.
+	The reboot timer starts only after the world save completes
+	or fails. Implemented with AI architecting.
 	*/
 	persistence_save_all_characters()
-	/*
-	World-save-v2: chunked world save during post-round, after
-	character saves. The reboot timer below starts only after the
-	save completes or fails; the export watchdog ceiling keeps a
-	hung save from holding the server. Implemented with AI
-	architecting.
-	*/
 	to_world(span_boldannounce("Saving the world..."))
 	var/v2_saved_path = persistence_v2_save_world()
 	if(v2_saved_path)

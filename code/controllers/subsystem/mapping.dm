@@ -30,11 +30,8 @@ SUBSYSTEM_DEF(mapping)
 
 	// Z-manager stuff
 	var/station_start	// should only be used for maploading-related tasks
-	/*
-	Last z-level of the main map file, recorded after it loads and
-	before other_z levels. World-save-v2 uses station_start..station_end
-	to export only the main map. Implemented with AI architecting.
-	*/
+	// Last main-map z-level; world-save-v2 exports
+	// station_start..station_end. Implemented with AI architecting.
 	var/station_end
 	var/space_levels_so_far = 0
 	///list of all z level datums in the order of their z (z level 1 is at index 1, etc.)
@@ -87,11 +84,8 @@ SUBSYSTEM_DEF(mapping)
 		map_adjustment.on_mapping_init()
 		log_world("Applied '[map_adjustment.map_file_name]' map adjustment: on_mapping_init()")
 	loadWorld()
-	/*
-	Persistence: the saved world is the runtime map loadWorld()
-	just loaded (world-save-v2); there is no overlay to apply.
-	Implemented with AI architecting.
-	*/
+	// World-save-v2: the saved world is the runtime map just
+	// loaded; no overlay to apply.
 	repopulate_sorted_areas()
 	process_teleport_locs()			//Sets up the wizard teleport locations
 	preloadTemplates()
@@ -140,11 +134,8 @@ SUBSYSTEM_DEF(mapping)
 	z_list = SSmapping.z_list
 
 #define INIT_ANNOUNCE(X) to_world("<span class='boldannounce'>[X]</span>"); log_world(X)
-/*
-World-save-v2: override_path, when given, is the full path of the
-runtime map copy to load instead of _maps/[path]/[file]. Traits and
-z handling are unchanged. Implemented with AI architecting.
-*/
+/* override_path, when given, loads that file instead of
+_maps/[path]/[file] (world-save-v2 runtime copy). */
 /datum/controller/subsystem/mapping/proc/LoadGroup(list/errorList, name, path, files, list/traits, list/default_traits, silent = FALSE, override_path = null)
 	. = list()
 	var/start_time = REALTIMEOFDAY
@@ -205,11 +196,8 @@ z handling are unchanged. Implemented with AI architecting.
 	INIT_ANNOUNCE("Loading [config.map_name]...")
 	#endif
 
-	/*
-	World-save-v2: load the runtime map copy when one exists (seeded
-	from the repo map on first boot); fall back to the repo map if it
-	is missing or fails sanity checks. Implemented with AI architecting.
-	*/
+	// Load the world-save-v2 runtime copy if present and sane;
+	// otherwise the repo map.
 	var/runtime_map_path = persistence_v2_prepare_runtime_map()
 	LoadGroup(FailedZs, "Station", config.map_path, config.map_file, config.traits, ZTRAITS_STATION, override_path = runtime_map_path)
 	station_end = world.maxz

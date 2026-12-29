@@ -108,14 +108,10 @@ GLOBAL_VAR_INIT(redstone_link_counter, 0)
 			to_chat(user, "Already linked to another network") //prevent multiple linkings unless it's the guildmaster wrench
 			//we do this check incase someone linked something with another wrench
 			return
-		// Give the link a shared redstone id, so it survives a world
-		// save and load: the attached-object references do not, but
-		// the id is saved in the runtime map and the link is rebuilt
-		// from it on load. A structure that
-		// already has an id keeps it, and one without adopts the
-		// other's, so a map-placed link is not broken by relinking
-		// it — only a link with no id on either side gets a fresh
-		// one. Implemented with AI architecting.
+		// Shared redstone id so the link survives world save/load
+		// (references do not; the id is saved in the runtime map).
+		// Existing ids are kept/adopted; a fresh one only when
+		// neither side has one. Implemented with AI architecting.
 		if(!redstone_id && !buffer_structure.redstone_id)
 			GLOB.redstone_link_counter++
 			var/link_id = "redstone-link-[world.realtime]-[GLOB.redstone_link_counter]"

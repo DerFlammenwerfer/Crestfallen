@@ -225,14 +225,11 @@ GLOBAL_VAR_INIT(persistence_suppress_populate, FALSE)
 	return copytext(out, 1, 65)
 
 /*
-Implemented with AI architecting.
-Title prefixes jobs prepend to real_name in-round: Ser/Dame for
-knights, Lord/Lady for Methuselah, Gravetender for the sexton.
-Saves are keyed by the preferences name (the untitled base name
-chosen at character creation), so titles never enter the save
-key. These prefixes are only stripped as a fallback when the
-client (and thus preferences) is unavailable at save time, and
-to find legacy saves written under a titled folder.
+Saves are keyed by preferences name, so job titles prepended to
+real_name in-round (Ser/Dame, Lord/Lady, Gravetender) never
+enter the save key. Prefixes are stripped only as a fallback
+when preferences are unavailable, and to find legacy saves in
+titled folders. Implemented with AI architecting.
 */
 /datum/character_save/proc/character_save_strip_title(character_name)
 	for(var/title in list("Ser ", "Dame ", "Lord ", "Lady ", "Gravetender "))
@@ -264,7 +261,7 @@ to find legacy saves written under a titled folder.
 		return FALSE
 	if(fexists(save_path(save_ckey, character_name)))
 		return TRUE
-	// Implemented with AI architecting: legacy titled-folder fallback.
+	// Legacy titled-folder fallback.
 	return legacy_titled_save_path(save_ckey, character_name) ? TRUE : FALSE
 
 // Record a failed save in the character's own save folder, so the failure
@@ -306,16 +303,9 @@ to find legacy saves written under a titled folder.
 	// Identity.
 	src.ckey = save_ckey
 	src.slot = H.client?.prefs?.default_slot || 1
-	/*
-	Implemented with AI architecting.
-	Key and stored name use the preferences name for the slot: the
-	untitled base name from character creation, stable regardless
-	of titles jobs prepend to real_name in-round (Ser/Dame etc.).
-	Load derives the same key from client.prefs.real_name. If the
-	client is gone (disconnected at restart save), fall back to
-	stripping a known title prefix from real_name. The stored
-	real_name is the base name; the job re-applies its title.
-	*/
+	// Key by preferences name (untitled base name); fall back to
+	// stripping a title prefix if the client is gone. The job
+	// re-applies its title on load.
 	real_name = H.client?.prefs?.real_name || character_save_strip_title(H.real_name)
 
 	// Species and DNA.
@@ -713,7 +703,7 @@ to find legacy saves written under a titled folder.
 		return FALSE
 	var/path = save_path(load_ckey, character_name)
 	if(!fexists(path))
-		// Implemented with AI architecting: legacy titled-folder migration.
+		// Legacy titled-folder migration.
 		path = legacy_titled_save_path(load_ckey, character_name)
 		if(!path)
 			return FALSE
@@ -1372,4 +1362,4 @@ to find legacy saves written under a titled folder.
 			log_admin("Persistence: failed to save [H.real_name] ([H.ckey]) during a manual save. Reason: [CS.save_error].")
 	return list("saved" = saved, "failed" = failed, "duration_ds" = world.realtime - start)
 
-// (World saving lives in world_save.dm — Prototype 2.)
+// (World saving lives in world_save_v2.dm.)
