@@ -798,7 +798,7 @@ SUBSYSTEM_DEF(gamemode)
 //							H.allmig_reward = 0
 				return TRUE
 		else
-			to_chat(world, "\n<font color='purple'>[ROUND_END_TIME_VERBAL]</font>")
+			to_world("\n<font color='purple'>[ROUND_END_TIME_VERBAL]</font>")
 			SSgamemode.roundvoteend = TRUE
 			SSgamemode.round_ends_at = world.time + ROUND_END_TIME
 	else if(roundvoteend && world.time >= round_ends_at)	// This may look redundant at a glance, but this checks if a successful Endround vote is called *before* the predefined round timer is reached.
