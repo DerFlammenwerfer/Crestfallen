@@ -11,17 +11,17 @@ Main-map z-levels only, renumbered from z1.
 
 Scope:
 - Mobs are not written (characters have character saves; NPCs
-  reset each round).
+reset each round).
 - /obj/effect and the skip list (loot spawners, landmarks, gate
-  blockers) are not written.
+blockers) are not written.
 - Only top-level objects on a turf are written; container
-  contents are a known limitation.
+contents are a known limitation.
 - Object vars: a conservative allowlist written when they differ
-  from the type default, plus per-type vars
-  (persistence_world_type_vars). Values that cannot round-trip
-  as TGM constants are dropped.
+from the type default, plus per-type vars
+(persistence_world_type_vars). Values that cannot round-trip
+as TGM constants are dropped.
 - Turf vars are not written; turf and area type only, so
-  openspace baseturfs reload as the type default.
+openspace baseturfs reload as the type default.
 
 The walk is chunked with stoplag() so a full-map export spreads
 across ticks. Triggered at round end and by the "Export World
@@ -443,7 +443,7 @@ added when set. */
 		if(ch >= "a" && ch <= "z")
 			sanitized += ch
 		else if(ch >= "A" && ch <= "Z")
-			sanitized += lowertext(ch)
+			sanitized += LOWER_TEXT(ch)
 		else if(ch >= "0" && ch <= "9")
 			sanitized += ch
 	if(!length(sanitized))
@@ -477,3 +477,4 @@ added when set. */
 			return FALSE
 	return TRUE
 
+#undef PERSISTENCE_V2_SAVE_WATCHDOG

@@ -54,13 +54,13 @@
 	// The character name of the creator, for key recovery.
 	var/creator_name = ""
 
-var/global/treasury_uid = 0
+GLOBAL_VAR_INIT(treasury_uid, 0)
 
 /obj/structure/treasury/Initialize(mapload)
 	. = ..()
 	if(!treasury_id)
-		treasury_uid++
-		treasury_id = "treasury-[treasury_uid]-[rand(1000,9999)]"
+		GLOB.treasury_uid++
+		treasury_id = "treasury-[GLOB.treasury_uid]-[rand(1000,9999)]"
 
 /obj/structure/treasury/attack_hand(mob/user)
 	if(!ishuman(user))

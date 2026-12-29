@@ -213,7 +213,7 @@ GLOBAL_VAR_INIT(persistence_suppress_populate, FALSE)
 // The file name for a character: lowercase, letters and digits only.
 // Falls back to "character" if nothing survives the filter.
 /datum/character_save/proc/character_save_filename(character_name)
-	var/clean = lowertext(character_name)
+	var/clean = LOWER_TEXT(character_name)
 	var/allowed = "abcdefghijklmnopqrstuvwxyz0123456789"
 	var/out = ""
 	for(var/i = 1, i <= length(clean), i++)
@@ -1363,3 +1363,6 @@ titled folders. Implemented with AI architecting.
 	return list("saved" = saved, "failed" = failed, "duration_ds" = world.realtime - start)
 
 // (World saving lives in world_save_v2.dm.)
+
+#undef CHARACTER_SAVE_VERSION_MIN
+#undef CHARACTER_SAVE_VERSION_MAX
